@@ -1,0 +1,1506 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MDZ // LICENSE CONTROL SYSTEM</title>
+
+    <!-- Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Font Awesome 6 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <!-- Supabase JS SDK v2 -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        mono: {
+                            black: '#000000',
+                            base: '#060606',
+                            surface: '#0d0d0d',
+                            elevated: '#141414',
+                            border: '#242424',
+                            borderStrong: '#383838',
+                            muted: '#737373',
+                            subtle: '#a3a3a3',
+                            white: '#ffffff',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: #000000;
+            color: #ffffff;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* Minimalist Monochrome Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #060606;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #292929;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #525252;
+        }
+
+        /* Subtle Technical Grid */
+        .tech-grid {
+            background-size: 32px 32px;
+            background-image: 
+                linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+        }
+
+        /* Sharp Surface Cards */
+        .panel-surface {
+            background-color: #0b0b0b;
+            border: 1px solid #222222;
+        }
+
+        .panel-elevated {
+            background-color: #111111;
+            border: 1px solid #2b2b2b;
+        }
+
+        /* Form Inputs */
+        .field-input {
+            background-color: #050505;
+            border: 1px solid #2a2a2a;
+            color: #ffffff;
+            transition: border-color 0.15s ease, background-color 0.15s ease;
+        }
+        .field-input:focus {
+            outline: none;
+            border-color: #ffffff;
+            background-color: #0a0a0a;
+        }
+        .field-input::placeholder {
+            color: #525252;
+        }
+
+        /* Primary High-Contrast Button */
+        .btn-white {
+            background-color: #ffffff;
+            color: #000000;
+            font-weight: 700;
+            border: 1px solid #ffffff;
+            transition: all 0.15s ease;
+        }
+        .btn-white:hover {
+            background-color: #e5e5e5;
+            border-color: #e5e5e5;
+        }
+        .btn-white:active {
+            transform: scale(0.99);
+        }
+
+        .btn-ghost {
+            background-color: #111111;
+            color: #e5e5e5;
+            border: 1px solid #2a2a2a;
+            transition: all 0.15s ease;
+        }
+        .btn-ghost:hover {
+            border-color: #ffffff;
+            color: #ffffff;
+            background-color: #181818;
+        }
+
+        /* Tab Views */
+        .tab-view {
+            display: none;
+        }
+        .tab-view.active {
+            display: block;
+            animation: fadeIn 0.18s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        @keyframes shakeHorizontal {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-6px); }
+            75% { transform: translateX(6px); }
+        }
+        .shake-error {
+            animation: shakeHorizontal 0.3s ease-in-out;
+        }
+    </style>
+</head>
+<body class="bg-mono-black tech-grid font-sans min-h-screen selection:bg-white selection:text-black">
+
+    <!-- =========================================================================
+         1. ADMIN AUTHENTICATION GATE (USERNAME + PASSWORD ONLY)
+    ========================================================================== -->
+    <section id="auth-gate" class="min-h-screen flex items-center justify-center p-4">
+        <div id="auth-box" class="w-full max-w-md panel-surface rounded-xl p-8 shadow-2xl">
+            <div class="flex items-center justify-between border-b border-mono-border pb-5 mb-6">
+                <div>
+                    <div class="font-mono text-[11px] tracking-[0.2em] text-mono-subtle uppercase">SYSTEM ACCESS</div>
+                    <h1 class="text-xl font-extrabold tracking-tight text-white mt-0.5">MDZ // LICENSE CONTROL</h1>
+                </div>
+                <div class="w-10 h-10 rounded-lg bg-white text-black flex items-center justify-center font-mono font-extrabold text-sm">
+                    MDZ
+                </div>
+            </div>
+
+            <div id="auth-error-banner" class="hidden mb-5 p-3 rounded-lg bg-neutral-900 border border-white text-white text-xs font-mono flex items-center gap-2.5">
+                <i class="fa-solid fa-xmark text-white"></i>
+                <span id="auth-error-msg">Kredensial tidak valid.</span>
+            </div>
+
+            <form id="login-form" class="space-y-4">
+                <div>
+                    <label for="input-username" class="block font-mono text-[11px] uppercase tracking-wider text-mono-subtle mb-1.5">Username</label>
+                    <input type="text" id="input-username" required autocomplete="username" placeholder="Masukkan username" class="field-input w-full px-3.5 py-2.5 rounded-lg text-sm font-mono">
+                </div>
+
+                <div>
+                    <label for="input-password" class="block font-mono text-[11px] uppercase tracking-wider text-mono-subtle mb-1.5">Password</label>
+                    <div class="relative">
+                        <input type="password" id="input-password" required autocomplete="current-password" placeholder="Masukkan password" class="field-input w-full px-3.5 py-2.5 pr-10 rounded-lg text-sm font-mono">
+                        <button type="button" onclick="togglePasswordVisibility()" aria-label="Toggle Password" class="absolute inset-y-0 right-0 px-3 text-mono-muted hover:text-white transition-colors">
+                            <i id="pw-toggle-icon" class="fa-solid fa-eye text-xs"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <button type="submit" class="w-full btn-white py-3 rounded-lg text-xs font-mono uppercase tracking-wider mt-2 flex items-center justify-center gap-2">
+                    <span>Masuk Panel</span>
+                    <i class="fa-solid fa-arrow-right"></i>
+                </button>
+            </form>
+
+            <div class="mt-6 pt-4 border-t border-mono-border flex items-center justify-between font-mono text-[11px] text-mono-muted">
+                <span>AUTH: DIRECT CREDENTIALS</span>
+                <span id="login-db-indicator">DB: CHECKING...</span>
+            </div>
+        </div>
+    </section>
+
+    <!-- =========================================================================
+         2. MAIN ADMIN PANEL WORKSPACE
+    ========================================================================== -->
+    <div id="admin-workspace" class="hidden min-h-screen flex flex-col">
+
+        <!-- Top Navigation Header -->
+        <header class="sticky top-0 z-40 bg-black/95 backdrop-blur-md border-b border-mono-border">
+            <div class="max-w-[1440px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+                
+                <!-- Left: Brand & Nav Tabs -->
+                <div class="flex items-center gap-6">
+                    <div class="flex items-center gap-3">
+                        <div class="w-8 h-8 rounded bg-white text-black font-mono font-extrabold text-xs flex items-center justify-center">
+                            MDZ
+                        </div>
+                        <span class="font-bold text-sm sm:text-base tracking-tight text-white">LICENSE CONTROL</span>
+                    </div>
+
+                    <nav class="hidden md:flex items-center gap-1">
+                        <button onclick="switchTab('licenses')" id="tab-btn-licenses" class="nav-tab px-3.5 py-1.5 rounded-md font-mono text-xs font-semibold bg-white text-black transition-colors">
+                            LICENSES & HWID
+                        </button>
+                        <button onclick="switchTab('generator')" id="tab-btn-generator" class="nav-tab px-3.5 py-1.5 rounded-md font-mono text-xs font-medium text-mono-subtle hover:text-white transition-colors">
+                            KEY GENERATOR
+                        </button>
+                        <button onclick="switchTab('logs')" id="tab-btn-logs" class="nav-tab px-3.5 py-1.5 rounded-md font-mono text-xs font-medium text-mono-subtle hover:text-white transition-colors">
+                            ACCESS LOGS
+                        </button>
+                    </nav>
+                </div>
+
+                <!-- Right: Supabase Status, Sync & Logout -->
+                <div class="flex items-center gap-2.5">
+                    <div id="db-status-pill" class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-md panel-elevated font-mono text-[11px]">
+                        <span id="db-dot" class="w-2 h-2 rounded-full bg-neutral-500"></span>
+                        <span id="db-status-text" class="text-mono-subtle">DISCONNECTED</span>
+                    </div>
+
+                    <button onclick="fetchAllFromSupabase(true)" title="Sinkronisasi Database" class="btn-ghost px-3 py-1.5 rounded-md font-mono text-xs flex items-center gap-1.5">
+                        <i id="sync-icon" class="fa-solid fa-rotate text-[11px]"></i>
+                        <span class="hidden sm:inline">Sync</span>
+                    </button>
+
+                    <button onclick="handleLogout()" class="btn-ghost px-3 py-1.5 rounded-md font-mono text-xs text-mono-subtle hover:text-white flex items-center gap-1.5">
+                        <i class="fa-solid fa-right-from-bracket text-[11px]"></i>
+                        <span>Keluar</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Mobile Sub-Navigation -->
+            <div class="md:hidden border-t border-mono-border px-4 py-2 flex items-center gap-1.5 overflow-x-auto bg-mono-base">
+                <button onclick="switchTab('licenses')" id="mob-tab-licenses" class="mob-nav-tab px-3 py-1.5 rounded font-mono text-xs font-semibold bg-white text-black shrink-0">
+                    LICENSES & HWID
+                </button>
+                <button onclick="switchTab('generator')" id="mob-tab-generator" class="mob-nav-tab px-3 py-1.5 rounded font-mono text-xs font-medium text-mono-subtle shrink-0">
+                    KEY GENERATOR
+                </button>
+                <button onclick="switchTab('logs')" id="mob-tab-logs" class="mob-nav-tab px-3 py-1.5 rounded font-mono text-xs font-medium text-mono-subtle shrink-0">
+                    ACCESS LOGS
+                </button>
+            </div>
+        </header>
+
+        <!-- Main Container -->
+        <main class="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+            <!-- KPI Summary Strip -->
+            <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+                <div class="panel-surface rounded-lg p-4">
+                    <div class="font-mono text-[10px] uppercase tracking-wider text-mono-muted">TOTAL KEYS</div>
+                    <div id="kpi-total" class="text-2xl sm:text-3xl font-extrabold font-mono text-white mt-1">0</div>
+                </div>
+                <div class="panel-surface rounded-lg p-4">
+                    <div class="font-mono text-[10px] uppercase tracking-wider text-mono-muted">ACTIVE KEYS</div>
+                    <div id="kpi-active" class="text-2xl sm:text-3xl font-extrabold font-mono text-white mt-1">0</div>
+                </div>
+                <div class="panel-surface rounded-lg p-4">
+                    <div class="font-mono text-[10px] uppercase tracking-wider text-mono-muted">UNUSED / STANDBY</div>
+                    <div id="kpi-unused" class="text-2xl sm:text-3xl font-extrabold font-mono text-mono-subtle mt-1">0</div>
+                </div>
+                <div class="panel-surface rounded-lg p-4">
+                    <div class="font-mono text-[10px] uppercase tracking-wider text-mono-muted">CONNECTED HWIDs / USERS</div>
+                    <div id="kpi-users" class="text-2xl sm:text-3xl font-extrabold font-mono text-white mt-1">0</div>
+                </div>
+                <div class="panel-surface rounded-lg p-4 col-span-2 lg:col-span-1">
+                    <div class="font-mono text-[10px] uppercase tracking-wider text-mono-muted">EXPIRED / BANNED</div>
+                    <div id="kpi-blocked" class="text-2xl sm:text-3xl font-extrabold font-mono text-mono-muted mt-1">0</div>
+                </div>
+            </div>
+
+            <!-- =================================================================
+                 TAB 1: LICENSES & HWID MANAGEMENT TABLE
+            ================================================================== -->
+            <section id="view-licenses" class="tab-view active space-y-4">
+                
+                <!-- Action & Filter Bar -->
+                <div class="panel-surface rounded-lg p-4 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+                    <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
+                        <div class="relative flex-1 max-w-md">
+                            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-mono-muted text-xs"></i>
+                            <input type="text" id="filter-search" oninput="renderLicensesTable()" placeholder="Cari key, HWID, IP, OS, atau catatan..." class="field-input w-full pl-9 pr-3.5 py-2 rounded-lg text-xs font-mono">
+                        </div>
+
+                        <select id="filter-status" onchange="renderLicensesTable()" class="field-input px-3 py-2 rounded-lg text-xs font-mono">
+                            <option value="ALL">STATUS: SEMUA</option>
+                            <option value="ACTIVE">ACTIVE</option>
+                            <option value="UNUSED">UNUSED</option>
+                            <option value="EXPIRED">EXPIRED</option>
+                            <option value="BANNED">BANNED</option>
+                        </select>
+
+                        <select id="filter-hwid-state" onchange="renderLicensesTable()" class="field-input px-3 py-2 rounded-lg text-xs font-mono">
+                            <option value="ALL">HWID: SEMUA</option>
+                            <option value="BOUND">TERIKAT HWID (&gt;0)</option>
+                            <option value="UNBOUND">BELUM ADA HWID (0)</option>
+                        </select>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button onclick="exportLicensesCSV()" class="btn-ghost px-3.5 py-2 rounded-lg font-mono text-xs flex items-center gap-1.5">
+                            <i class="fa-solid fa-file-csv text-xs"></i>
+                            <span>Export CSV</span>
+                        </button>
+                        <button onclick="exportLicensesJSON()" class="btn-ghost px-3.5 py-2 rounded-lg font-mono text-xs flex items-center gap-1.5">
+                            <i class="fa-solid fa-code text-xs"></i>
+                            <span>Export JSON</span>
+                        </button>
+                        <button onclick="switchTab('generator')" class="btn-white px-4 py-2 rounded-lg font-mono text-xs flex items-center gap-1.5">
+                            <i class="fa-solid fa-plus text-xs"></i>
+                            <span>Generate Key</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Data Table -->
+                <div class="panel-surface rounded-lg overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-mono-elevated border-b border-mono-border font-mono text-[11px] uppercase tracking-wider text-mono-subtle">
+                                    <th class="py-3.5 px-4">License Key / Tier</th>
+                                    <th class="py-3.5 px-4">Status</th>
+                                    <th class="py-3.5 px-4">Sisa Waktu</th>
+                                    <th class="py-3.5 px-4">HWID Perangkat Terdaftar</th>
+                                    <th class="py-3.5 px-4 text-center">Pemakai (Users)</th>
+                                    <th class="py-3.5 px-4 text-right">Kontrol</th>
+                                </tr>
+                            </thead>
+                            <tbody id="licenses-tbody" class="divide-y divide-mono-border text-xs sm:text-sm">
+                                <!-- Rendered by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- =================================================================
+                 TAB 2: ADVANCED KEY GENERATOR
+            ================================================================== -->
+            <section id="view-generator" class="tab-view">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    
+                    <!-- Left: Generator Form -->
+                    <form id="generator-form" class="lg:col-span-7 panel-surface rounded-lg p-6 space-y-5">
+                        <div class="border-b border-mono-border pb-4">
+                            <h2 class="text-base font-bold text-white font-mono uppercase tracking-wide">Generator Lisensi & Konfigurasi HWID</h2>
+                            <p class="text-xs text-mono-subtle mt-1">Buat key dengan durasi waktu presisi, kebijakan penguncian HWID, dan batas slot perangkat.</p>
+                        </div>
+
+                        <!-- Prefix, Format, Quantity -->
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <div>
+                                <label class="block font-mono text-[11px] uppercase text-mono-subtle mb-1.5">Prefix Key</label>
+                                <input type="text" id="gen-prefix" value="MDZ" maxlength="10" required class="field-input w-full px-3 py-2.5 rounded-lg text-xs font-mono uppercase">
+                            </div>
+
+                            <div>
+                                <label class="block font-mono text-[11px] uppercase text-mono-subtle mb-1.5">Format Struktur</label>
+                                <select id="gen-format" class="field-input w-full px-3 py-2.5 rounded-lg text-xs font-mono">
+                                    <option value="4x4">PREFIX-XXXX-XXXX-XXXX-XXXX</option>
+                                    <option value="5x3">PREFIX-XXXXX-XXXXX-XXXXX</option>
+                                    <option value="HEX24">PREFIX-XXXXXXXXXXXXXXXXXXXXXXXX</option>
+                                    <option value="UUID">UUID v4 STANDARD</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block font-mono text-[11px] uppercase text-mono-subtle mb-1.5">Jumlah Generate (1-100)</label>
+                                <input type="number" id="gen-count" value="1" min="1" max="100" required class="field-input w-full px-3 py-2.5 rounded-lg text-xs font-mono">
+                            </div>
+                        </div>
+
+                        <!-- Duration Precision -->
+                        <div class="panel-elevated rounded-lg p-4 space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="font-mono text-[11px] uppercase text-white font-semibold">Durasi Masa Aktif</span>
+                                <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                                    <input type="checkbox" id="gen-lifetime" onchange="onToggleLifetime()" class="accent-white w-4 h-4">
+                                    <span class="font-mono text-xs text-white font-semibold">LIFETIME (PERMANEN)</span>
+                                </label>
+                            </div>
+
+                            <div id="duration-fields" class="grid grid-cols-3 gap-3">
+                                <div>
+                                    <label class="block font-mono text-[10px] text-mono-muted mb-1">HARI (DAYS)</label>
+                                    <input type="number" id="gen-days" value="30" min="0" max="3650" class="field-input w-full px-3 py-2 rounded-lg text-xs font-mono">
+                                </div>
+                                <div>
+                                    <label class="block font-mono text-[10px] text-mono-muted mb-1">JAM (HOURS)</label>
+                                    <input type="number" id="gen-hours" value="0" min="0" max="23" class="field-input w-full px-3 py-2 rounded-lg text-xs font-mono">
+                                </div>
+                                <div>
+                                    <label class="block font-mono text-[10px] text-mono-muted mb-1">MENIT (MINUTES)</label>
+                                    <input type="number" id="gen-minutes" value="0" min="0" max="59" class="field-input w-full px-3 py-2 rounded-lg text-xs font-mono">
+                                </div>
+                            </div>
+
+                            <div class="flex flex-wrap gap-1.5 pt-1">
+                                <button type="button" onclick="applyDurationPreset(0, 1, 0)" class="btn-ghost px-2.5 py-1 rounded font-mono text-[11px]">1 Jam</button>
+                                <button type="button" onclick="applyDurationPreset(0, 12, 0)" class="btn-ghost px-2.5 py-1 rounded font-mono text-[11px]">12 Jam</button>
+                                <button type="button" onclick="applyDurationPreset(1, 0, 0)" class="btn-ghost px-2.5 py-1 rounded font-mono text-[11px]">1 Hari</button>
+                                <button type="button" onclick="applyDurationPreset(7, 0, 0)" class="btn-ghost px-2.5 py-1 rounded font-mono text-[11px]">7 Hari</button>
+                                <button type="button" onclick="applyDurationPreset(30, 0, 0)" class="btn-ghost px-2.5 py-1 rounded font-mono text-[11px]">30 Hari</button>
+                                <button type="button" onclick="applyDurationPreset(365, 0, 0)" class="btn-ghost px-2.5 py-1 rounded font-mono text-[11px]">365 Hari</button>
+                            </div>
+                        </div>
+
+                        <!-- HWID Policy & Max Device Slots -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block font-mono text-[11px] uppercase text-mono-subtle mb-1.5">Kebijakan HWID Lock</label>
+                                <select id="gen-hwid-policy" onchange="onChangeHwidPolicy()" class="field-input w-full px-3 py-2.5 rounded-lg text-xs font-mono">
+                                    <option value="AUTO_LOCK">AUTO_LOCK (Ikat HWID saat login pertama)</option>
+                                    <option value="STRICT_HWID">STRICT_HWID (Tentukan HWID manual)</option>
+                                    <option value="UNRESTRICTED">UNRESTRICTED (Tanpa kunci HWID)</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block font-mono text-[11px] uppercase text-mono-subtle mb-1.5">Maksimal Pemakai / Slot HWID</label>
+                                <input type="number" id="gen-max-users" value="1" min="1" max="1000" required class="field-input w-full px-3 py-2.5 rounded-lg text-xs font-mono">
+                            </div>
+                        </div>
+
+                        <!-- Optional Manual HWID -->
+                        <div id="manual-hwid-container" class="hidden">
+                            <label class="block font-mono text-[11px] uppercase text-white mb-1.5">Target HWID Perangkat (Pisahkan koma jika &gt;1)</label>
+                            <input type="text" id="gen-manual-hwid" placeholder="HWID-XXXX-XXXX-XXXX" class="field-input w-full px-3 py-2.5 rounded-lg text-xs font-mono uppercase">
+                        </div>
+
+                        <!-- Tier & Label -->
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block font-mono text-[11px] uppercase text-mono-subtle mb-1.5">Tier / Level Akses</label>
+                                <select id="gen-tier" class="field-input w-full px-3 py-2.5 rounded-lg text-xs font-mono">
+                                    <option value="STANDARD">STANDARD</option>
+                                    <option value="PRO">PRO</option>
+                                    <option value="VIP">VIP</option>
+                                    <option value="ENTERPRISE">ENTERPRISE</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block font-mono text-[11px] uppercase text-mono-subtle mb-1.5">Catatan / Identitas Pembeli</label>
+                                <input type="text" id="gen-note" placeholder="Nama user / ID transaksi" class="field-input w-full px-3 py-2.5 rounded-lg text-xs font-mono">
+                            </div>
+                        </div>
+
+                        <button type="submit" id="btn-submit-generate" class="w-full btn-white py-3 rounded-lg font-mono text-xs uppercase tracking-wider flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-terminal"></i>
+                            <span>Generate & Simpan ke Database</span>
+                        </button>
+                    </form>
+
+                    <!-- Right: Generated Output -->
+                    <div class="lg:col-span-5 panel-surface rounded-lg p-6 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between border-b border-mono-border pb-4 mb-4">
+                                <div>
+                                    <h3 class="text-sm font-bold text-white font-mono uppercase">Output Key Terbaru</h3>
+                                    <p class="text-[11px] text-mono-muted mt-0.5">Langsung tersimpan ke Supabase / database aktif.</p>
+                                </div>
+                                <button onclick="copyGeneratedBatch()" class="btn-ghost px-3 py-1.5 rounded font-mono text-xs flex items-center gap-1.5">
+                                    <i class="fa-regular fa-copy"></i>
+                                    <span>Copy All</span>
+                                </button>
+                            </div>
+
+                            <div id="generated-keys-output" class="space-y-2 max-h-[420px] overflow-y-auto pr-1">
+                                <div class="p-8 rounded-lg border border-dashed border-mono-border text-center font-mono text-xs text-mono-muted">
+                                    Belum ada key yang di-generate pada sesi ini.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </section>
+
+            <!-- =================================================================
+                 TAB 3: CLIENT ACCESS & HWID TELEMETRY LOGS
+            ================================================================== -->
+            <section id="view-logs" class="tab-view space-y-4">
+                <div class="panel-surface rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-sm font-bold text-white font-mono uppercase">Log Autentikasi Klien & Pencatatan HWID</h2>
+                        <p class="text-xs text-mono-muted">Menampilkan seluruh riwayat percobaan login dari aplikasi klien.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <input type="text" id="filter-log-search" oninput="renderLogsTable()" placeholder="Filter key / HWID / status..." class="field-input px-3 py-1.5 rounded-lg text-xs font-mono">
+                        <button onclick="clearAccessLogs()" class="btn-ghost px-3 py-1.5 rounded-lg font-mono text-xs text-mono-subtle hover:text-white">
+                            Hapus Log
+                        </button>
+                    </div>
+                </div>
+
+                <div class="panel-surface rounded-lg overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-mono-elevated border-b border-mono-border font-mono text-[11px] uppercase tracking-wider text-mono-subtle">
+                                    <th class="py-3 px-4">Waktu</th>
+                                    <th class="py-3 px-4">Status</th>
+                                    <th class="py-3 px-4">License Key</th>
+                                    <th class="py-3 px-4">HWID Perangkat</th>
+                                    <th class="py-3 px-4">IP / OS</th>
+                                    <th class="py-3 px-4">Keterangan</th>
+                                </tr>
+                            </thead>
+                            <tbody id="logs-tbody" class="divide-y divide-mono-border font-mono text-xs">
+                                <!-- Rendered by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- =========================================================================
+         MODAL: DETAIL HWID & PERANGKAT TERDAFTAR PER KEY
+    ========================================================================== -->
+    <div id="hwid-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/85 backdrop-blur-sm">
+        <div class="panel-surface rounded-xl max-w-2xl w-full p-6 border border-mono-borderStrong shadow-2xl">
+            <div class="flex items-start justify-between border-b border-mono-border pb-4">
+                <div>
+                    <div class="font-mono text-[11px] uppercase text-mono-muted" id="modal-key-meta">TIER • STATUS</div>
+                    <h3 id="modal-key-value" class="text-lg font-extrabold font-mono text-white mt-0.5 break-all">MDZ-XXXX-XXXX</h3>
+                    <p id="modal-key-note" class="text-xs text-mono-subtle mt-1">Catatan</p>
+                </div>
+                <button onclick="closeHwidModal()" class="btn-ghost w-8 h-8 rounded-lg flex items-center justify-center text-xs">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="grid grid-cols-3 gap-3 my-4">
+                <div class="panel-elevated rounded-lg p-3">
+                    <div class="font-mono text-[10px] text-mono-muted">PEMAKAI AKTIF</div>
+                    <div id="modal-user-ratio" class="font-mono text-base font-bold text-white mt-0.5">0 / 1</div>
+                </div>
+                <div class="panel-elevated rounded-lg p-3">
+                    <div class="font-mono text-[10px] text-mono-muted">POLICY HWID</div>
+                    <div id="modal-hwid-policy" class="font-mono text-xs font-bold text-white mt-1.5">AUTO_LOCK</div>
+                </div>
+                <div class="panel-elevated rounded-lg p-3">
+                    <div class="font-mono text-[10px] text-mono-muted">SISA WAKTU</div>
+                    <div id="modal-time-left" class="font-mono text-xs font-bold text-white mt-1.5">-</div>
+                </div>
+            </div>
+
+            <div class="space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <span class="font-mono text-xs uppercase text-mono-subtle">Daftar Perangkat & HWID Terikat</span>
+                    <button id="modal-unbind-all-btn" class="font-mono text-xs text-white underline hover:text-mono-subtle">
+                        Reset Semua HWID
+                    </button>
+                </div>
+
+                <div id="modal-devices-list" class="space-y-2 max-h-64 overflow-y-auto pr-1">
+                    <!-- Populated via JS -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================================
+         MINIMALIST TOAST NOTIFICATION
+    ========================================================================== -->
+    <div id="toast-notification" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-200 bg-white text-black px-4 py-3 rounded-lg shadow-2xl font-mono text-xs font-bold flex items-center gap-2.5 max-w-sm">
+        <i id="toast-icon" class="fa-solid fa-check"></i>
+        <span id="toast-text">OK</span>
+    </div>
+
+    <!-- =========================================================================
+         CORE JAVASCRIPT ENGINE & DIRECT SUPABASE INTEGRATION
+    ========================================================================== -->
+    <script>
+        /* =====================================================================
+           1. KONFIGURASI LANGSUNG SUPABASE & ADMIN CREDENTIALS
+              Ganti SUPABASE_URL dan SUPABASE_ANON_KEY dengan milik project Anda.
+        ====================================================================== */
+        const SUPABASE_URL = 'https://btyfbbhsctkjvuzabkmc.supabase.co';
+        const SUPABASE_ANON_KEY = 'sb_publishable_oFQ92sXgQVS5ioOZ_n8pHg_0_c3QTPU';
+
+        const ADMIN_CREDENTIALS = {
+            username: 'shafiq',
+            password: 'khairy'
+        };
+
+        /* =====================================================================
+           2. INISIALISASI KLIEN SUPABASE
+        ====================================================================== */
+        let sb = null;
+        let isCloudReady = false;
+
+        function initSupabaseConnection() {
+            const isConfigured =
+                SUPABASE_URL &&
+                SUPABASE_ANON_KEY &&
+                !SUPABASE_URL.includes('YOUR_PROJECT_ID') &&
+                !SUPABASE_ANON_KEY.includes('YOUR_SUPABASE_ANON');
+
+            const loginIndicator = document.getElementById('login-db-indicator');
+            const statusDot = document.getElementById('db-dot');
+            const statusText = document.getElementById('db-status-text');
+
+            if (isConfigured && window.supabase) {
+                try {
+                    sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+                    isCloudReady = true;
+                    if (loginIndicator) loginIndicator.textContent = 'DB: SUPABASE CONNECTED';
+                    if (statusDot) statusDot.className = 'w-2 h-2 rounded-full bg-white';
+                    if (statusText) {
+                        statusText.textContent = 'SUPABASE CLOUD';
+                        statusText.className = 'text-white font-semibold';
+                    }
+                    return true;
+                } catch (err) {
+                    console.error('Supabase Init Error:', err);
+                }
+            }
+
+            isCloudReady = false;
+            if (loginIndicator) loginIndicator.textContent = 'DB: LOCAL FALLBACK (SET URL IN CODE)';
+            if (statusDot) statusDot.className = 'w-2 h-2 rounded-full bg-neutral-500';
+            if (statusText) {
+                statusText.textContent = 'LOCAL CACHE (ISI KEY DI CODE)';
+                statusText.className = 'text-mono-muted';
+            }
+            return false;
+        }
+
+        initSupabaseConnection();
+
+        /* =====================================================================
+           3. STATE MANAGEMENT
+        ====================================================================== */
+        let licensesData = [];
+        let accessLogsData = [];
+        let recentGeneratedKeys = [];
+        let countdownInterval = null;
+        let realtimeChannel = null;
+
+        /* =====================================================================
+           4. AUTENTIKASI ADMIN (USERNAME + PASSWORD ONLY)
+        ====================================================================== */
+        function togglePasswordVisibility() {
+            const input = document.getElementById('input-password');
+            const icon = document.getElementById('pw-toggle-icon');
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.className = 'fa-solid fa-eye-slash text-xs text-white';
+            } else {
+                input.type = 'password';
+                icon.className = 'fa-solid fa-eye text-xs';
+            }
+        }
+
+        document.getElementById('login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const username = document.getElementById('input-username').value.trim();
+            const password = document.getElementById('input-password').value;
+            const errorBanner = document.getElementById('auth-error-banner');
+            const errorMsg = document.getElementById('auth-error-msg');
+            const authBox = document.getElementById('auth-box');
+
+            if (username !== ADMIN_CREDENTIALS.username || password !== ADMIN_CREDENTIALS.password) {
+                errorMsg.textContent = 'Username atau password salah.';
+                errorBanner.classList.remove('hidden');
+                authBox.classList.remove('shake-error');
+                void authBox.offsetWidth;
+                authBox.classList.add('shake-error');
+                return;
+            }
+
+            errorBanner.classList.add('hidden');
+            sessionStorage.setItem('mdz_panel_session', 'active');
+            await bootAdminWorkspace();
+        });
+
+        async function bootAdminWorkspace() {
+            document.getElementById('auth-gate').classList.add('hidden');
+            document.getElementById('admin-workspace').classList.remove('hidden');
+            await fetchAllFromSupabase(false);
+            setupRealtimeSubscription();
+            startLiveCountdown();
+        }
+
+        function handleLogout() {
+            sessionStorage.removeItem('mdz_panel_session');
+            if (countdownInterval) clearInterval(countdownInterval);
+            if (realtimeChannel && sb) sb.removeChannel(realtimeChannel);
+            document.getElementById('admin-workspace').classList.add('hidden');
+            document.getElementById('auth-gate').classList.remove('hidden');
+            document.getElementById('input-password').value = '';
+        }
+
+        if (sessionStorage.getItem('mdz_panel_session') === 'active') {
+            bootAdminWorkspace();
+        }
+
+        /* =====================================================================
+           5. SUPABASE DATA SYNC & REALTIME LISTENER
+        ====================================================================== */
+        async function fetchAllFromSupabase(showNotify = false) {
+            const syncIcon = document.getElementById('sync-icon');
+            if (syncIcon) syncIcon.classList.add('fa-spin');
+
+            if (isCloudReady && sb) {
+                try {
+                    const [licRes, logRes] = await Promise.all([
+                        sb.from('licenses').select('*').order('created_at', { ascending: false }),
+                        sb.from('access_logs').select('*').order('created_at', { ascending: false }).limit(100)
+                    ]);
+
+                    if (licRes.error) throw licRes.error;
+                    licensesData = licRes.data || [];
+                    accessLogsData = logRes.data || [];
+
+                    localStorage.setItem('mdz_cache_licenses', JSON.stringify(licensesData));
+                    localStorage.setItem('mdz_cache_logs', JSON.stringify(accessLogsData));
+
+                    if (showNotify) notify(`Tersinkronisasi: ${licensesData.length} lisensi dimuat.`);
+                } catch (err) {
+                    console.error('Supabase Fetch Error:', err);
+                    loadFromLocalCache();
+                    if (showNotify) notify('Gagal mengambil data dari Supabase. Cek tabel/API Key.', true);
+                }
+            } else {
+                loadFromLocalCache();
+                if (showNotify) notify('Mode Lokal aktif. Isi SUPABASE_URL & ANON_KEY di script.', true);
+            }
+
+            if (syncIcon) syncIcon.classList.remove('fa-spin');
+            refreshUI();
+        }
+
+        function loadFromLocalCache() {
+            try {
+                licensesData = JSON.parse(localStorage.getItem('mdz_cache_licenses') || '[]');
+                accessLogsData = JSON.parse(localStorage.getItem('mdz_cache_logs') || '[]');
+            } catch {
+                licensesData = [];
+                accessLogsData = [];
+            }
+        }
+
+        function saveToLocalCache() {
+            localStorage.setItem('mdz_cache_licenses', JSON.stringify(licensesData));
+            localStorage.setItem('mdz_cache_logs', JSON.stringify(accessLogsData));
+        }
+
+        function setupRealtimeSubscription() {
+            if (!isCloudReady || !sb) return;
+            try {
+                realtimeChannel = sb
+                    .channel('mdz-realtime-changes')
+                    .on('postgres_changes', { event: '*', schema: 'public', table: 'licenses' }, () => {
+                        fetchAllFromSupabase(false);
+                    })
+                    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'access_logs' }, () => {
+                        fetchAllFromSupabase(false);
+                    })
+                    .subscribe();
+            } catch (err) {
+                console.warn('Realtime subscription skipped:', err);
+            }
+        }
+
+        /* =====================================================================
+           6. ADVANCED KEY GENERATOR ENGINE
+        ====================================================================== */
+        function onToggleLifetime() {
+            const isLife = document.getElementById('gen-lifetime').checked;
+            const fields = document.getElementById('duration-fields');
+            fields.style.opacity = isLife ? '0.3' : '1';
+            fields.style.pointerEvents = isLife ? 'none' : 'auto';
+        }
+
+        function applyDurationPreset(d, h, m) {
+            document.getElementById('gen-lifetime').checked = false;
+            onToggleLifetime();
+            document.getElementById('gen-days').value = d;
+            document.getElementById('gen-hours').value = h;
+            document.getElementById('gen-minutes').value = m;
+        }
+
+        function onChangeHwidPolicy() {
+            const policy = document.getElementById('gen-hwid-policy').value;
+            const box = document.getElementById('manual-hwid-container');
+            if (policy === 'STRICT_HWID') {
+                box.classList.remove('hidden');
+            } else {
+                box.classList.add('hidden');
+            }
+        }
+
+        function generateCryptoToken(length, hexOnly = false) {
+            const charset = hexOnly ? '0123456789ABCDEF' : 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            const array = new Uint32Array(length);
+            window.crypto.getRandomValues(array);
+            let output = '';
+            for (let i = 0; i < length; i++) {
+                output += charset[array[i] % charset.length];
+            }
+            return output;
+        }
+
+        function createLicenseString(prefix, format) {
+            const p = (prefix || 'MDZ').replace(/[^A-Z0-9]/gi, '').toUpperCase();
+            switch (format) {
+                case '5x3':
+                    return `${p}-${generateCryptoToken(5)}-${generateCryptoToken(5)}-${generateCryptoToken(5)}`;
+                case 'HEX24':
+                    return `${p}-${generateCryptoToken(24, true)}`;
+                case 'UUID':
+                    return `${generateCryptoToken(8, true)}-${generateCryptoToken(4, true)}-4${generateCryptoToken(3, true)}-${generateCryptoToken(4, true)}-${generateCryptoToken(12, true)}`;
+                case '4x4':
+                default:
+                    return `${p}-${generateCryptoToken(4)}-${generateCryptoToken(4)}-${generateCryptoToken(4)}-${generateCryptoToken(4)}`;
+            }
+        }
+
+        document.getElementById('generator-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const prefix = document.getElementById('gen-prefix').value.trim() || 'MDZ';
+            const format = document.getElementById('gen-format').value;
+            const count = Math.min(Math.max(parseInt(document.getElementById('gen-count').value) || 1, 1), 100);
+            const isLifetime = document.getElementById('gen-lifetime').checked;
+            const days = parseInt(document.getElementById('gen-days').value) || 0;
+            const hours = parseInt(document.getElementById('gen-hours').value) || 0;
+            const minutes = parseInt(document.getElementById('gen-minutes').value) || 0;
+            const hwidPolicy = document.getElementById('gen-hwid-policy').value;
+            const maxUsers = Math.max(parseInt(document.getElementById('gen-max-users').value) || 1, 1);
+            const tier = document.getElementById('gen-tier').value;
+            const note = document.getElementById('gen-note').value.trim();
+
+            if (!isLifetime && days === 0 && hours === 0 && minutes === 0) {
+                notify('Durasi minimal 1 menit atau centang Lifetime.', true);
+                return;
+            }
+
+            const manualHwidRaw = document.getElementById('gen-manual-hwid').value.trim().toUpperCase();
+            let preboundDevices = [];
+            if (hwidPolicy === 'STRICT_HWID') {
+                if (!manualHwidRaw) {
+                    notify('Masukkan minimal 1 target HWID untuk policy STRICT_HWID.', true);
+                    return;
+                }
+                const hwidList = manualHwidRaw.split(',').map(s => s.trim()).filter(Boolean);
+                preboundDevices = hwidList.slice(0, maxUsers).map(h => ({
+                    hwid: h,
+                    ip: 'PRE-BOUND',
+                    os: 'MANUAL',
+                    first_login: new Date().toISOString(),
+                    last_login: new Date().toISOString()
+                }));
+            }
+
+            const durationSeconds = isLifetime ? 0 : (days * 86400) + (hours * 3600) + (minutes * 60);
+            const now = new Date();
+            const hasInitialDevices = preboundDevices.length > 0;
+
+            const newRows = [];
+            for (let i = 0; i < count; i++) {
+                newRows.push({
+                    license_key: createLicenseString(prefix, format),
+                    tier,
+                    status: hasInitialDevices ? 'ACTIVE' : 'UNUSED',
+                    duration_seconds: durationSeconds,
+                    is_lifetime: isLifetime,
+                    expires_at: (!isLifetime && hasInitialDevices)
+                        ? new Date(now.getTime() + durationSeconds * 1000).toISOString()
+                        : null,
+                    hwid_policy: hwidPolicy,
+                    registered_devices: JSON.parse(JSON.stringify(preboundDevices)),
+                    max_users: maxUsers,
+                    active_users: preboundDevices.length,
+                    note: note || null,
+                    created_at: now.toISOString()
+                });
+            }
+
+            const submitBtn = document.getElementById('btn-submit-generate');
+            submitBtn.disabled = true;
+
+            if (isCloudReady && sb) {
+                try {
+                    const { data, error } = await sb.from('licenses').insert(newRows).select();
+                    if (error) throw error;
+                    const inserted = data || newRows;
+                    licensesData = [...inserted, ...licensesData];
+                    recentGeneratedKeys = inserted;
+                    notify(`${inserted.length} key berhasil disimpan ke Supabase.`);
+                } catch (err) {
+                    console.error('Insert Error:', err);
+                    const localFallback = newRows.map((r, idx) => ({ ...r, id: 'local-' + Date.now() + '-' + idx }));
+                    licensesData = [...localFallback, ...licensesData];
+                    recentGeneratedKeys = localFallback;
+                    notify('Gagal insert ke Supabase (tersimpan di cache lokal).', true);
+                }
+            } else {
+                const localItems = newRows.map((r, idx) => ({ ...r, id: 'local-' + Date.now() + '-' + idx }));
+                licensesData = [...localItems, ...licensesData];
+                recentGeneratedKeys = localItems;
+                notify(`${localItems.length} key dibuat (Mode Lokal).`);
+            }
+
+            submitBtn.disabled = false;
+            saveToLocalCache();
+            renderGeneratedOutput();
+            refreshUI();
+        });
+
+        function renderGeneratedOutput() {
+            const container = document.getElementById('generated-keys-output');
+            if (!recentGeneratedKeys.length) return;
+
+            container.innerHTML = recentGeneratedKeys.map(item => {
+                const durLabel = item.is_lifetime ? 'LIFETIME' : formatSecondsCompact(item.duration_seconds);
+                return `
+                    <div class="panel-elevated rounded-lg p-3 flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                            <div class="font-mono text-xs font-bold text-white truncate select-all">${item.license_key}</div>
+                            <div class="font-mono text-[10px] text-mono-subtle mt-0.5">
+                                ${item.tier} • ${durLabel} • ${item.hwid_policy} • MAX ${item.max_users} USER
+                            </div>
+                        </div>
+                        <button onclick="copyString('${item.license_key}')" class="btn-ghost px-2.5 py-1.5 rounded font-mono text-[11px] shrink-0">
+                            Copy
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function copyGeneratedBatch() {
+            if (!recentGeneratedKeys.length) {
+                notify('Belum ada output key untuk disalin.', true);
+                return;
+            }
+            copyString(recentGeneratedKeys.map(k => k.license_key).join('\n'));
+        }
+
+        /* =====================================================================
+           7. FORMATTER WAKTU & COUNTDOWN REAL-TIME
+        ====================================================================== */
+        function formatSecondsCompact(totalSec) {
+            if (!totalSec || totalSec <= 0) return '0m';
+            const d = Math.floor(totalSec / 86400);
+            const h = Math.floor((totalSec % 86400) / 3600);
+            const m = Math.floor((totalSec % 3600) / 60);
+            const parts = [];
+            if (d > 0) parts.push(`${d}h`);
+            if (h > 0) parts.push(`${h}j`);
+            if (m > 0 || parts.length === 0) parts.push(`${m}m`);
+            return parts.join(' ');
+        }
+
+        function formatRemainingTime(lic) {
+            if (lic.is_lifetime) {
+                return `<span class="text-white font-bold">LIFETIME</span>`;
+            }
+            if (lic.status === 'UNUSED' || !lic.expires_at) {
+                return `<span class="text-mono-subtle">${formatSecondsCompact(lic.duration_seconds)} <span class="text-[10px] text-mono-muted">(STANDBY)</span></span>`;
+            }
+            const remainingMs = new Date(lic.expires_at).getTime() - Date.now();
+            if (remainingMs <= 0) {
+                return `<span class="text-mono-muted line-through">0h 0j 0m (EXPIRED)</span>`;
+            }
+            const d = Math.floor(remainingMs / 86400000);
+            const h = Math.floor((remainingMs % 86400000) / 3600000);
+            const m = Math.floor((remainingMs % 3600000) / 60000);
+            const s = Math.floor((remainingMs % 60000) / 1000);
+            return `<span class="text-white font-semibold">${d}h ${h}j ${m}m ${s}d</span>`;
+        }
+
+        function startLiveCountdown() {
+            if (countdownInterval) clearInterval(countdownInterval);
+            countdownInterval = setInterval(async () => {
+                const now = Date.now();
+                let expiredUpdated = false;
+
+                for (const lic of licensesData) {
+                    if (!lic.is_lifetime && lic.status === 'ACTIVE' && lic.expires_at) {
+                        if (new Date(lic.expires_at).getTime() <= now) {
+                            lic.status = 'EXPIRED';
+                            expiredUpdated = true;
+                            if (isCloudReady && sb) {
+                                sb.from('licenses').update({ status: 'EXPIRED' }).eq('license_key', lic.license_key);
+                            }
+                        }
+                    }
+                }
+
+                if (expiredUpdated) {
+                    saveToLocalCache();
+                    refreshUI();
+                } else if (document.getElementById('view-licenses').classList.contains('active')) {
+                    renderLicensesTable();
+                }
+            }, 1000);
+        }
+
+        /* =====================================================================
+           8. TABEL LICENSES, HWID & AKSI KONTROL
+        ====================================================================== */
+        function normalizeDevices(lic) {
+            if (!Array.isArray(lic.registered_devices)) return [];
+            return lic.registered_devices.map(item => {
+                if (typeof item === 'string') {
+                    return { hwid: item, ip: '-', os: '-', first_login: null, last_login: null };
+                }
+                return item;
+            });
+        }
+
+        function renderLicensesTable() {
+            const tbody = document.getElementById('licenses-tbody');
+            const search = (document.getElementById('filter-search').value || '').toLowerCase();
+            const statusFilter = document.getElementById('filter-status').value;
+            const hwidFilter = document.getElementById('filter-hwid-state').value;
+
+            const filtered = licensesData.filter(lic => {
+                const devices = normalizeDevices(lic);
+                if (statusFilter !== 'ALL' && lic.status !== statusFilter) return false;
+                if (hwidFilter === 'BOUND' && devices.length === 0) return false;
+                if (hwidFilter === 'UNBOUND' && devices.length > 0) return false;
+
+                if (!search) return true;
+                const deviceBlob = devices.map(d => `${d.hwid} ${d.ip || ''} ${d.os || ''}`).join(' ').toLowerCase();
+                return (
+                    lic.license_key.toLowerCase().includes(search) ||
+                    (lic.note || '').toLowerCase().includes(search) ||
+                    (lic.tier || '').toLowerCase().includes(search) ||
+                    deviceBlob.includes(search)
+                );
+            });
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="py-12 text-center font-mono text-xs text-mono-muted">
+                            Tidak ada data lisensi yang ditemukan.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(lic => {
+                const devices = normalizeDevices(lic);
+                const activeCount = Math.max(lic.active_users || 0, devices.length);
+
+                // Monochrome Status Badges
+                let statusBadge = '';
+                if (lic.status === 'ACTIVE') {
+                    statusBadge = `<span class="px-2.5 py-0.5 rounded bg-white text-black font-mono text-[10px] font-extrabold">ACTIVE</span>`;
+                } else if (lic.status === 'UNUSED') {
+                    statusBadge = `<span class="px-2.5 py-0.5 rounded border border-mono-borderStrong text-mono-subtle font-mono text-[10px]">UNUSED</span>`;
+                } else if (lic.status === 'BANNED') {
+                    statusBadge = `<span class="px-2.5 py-0.5 rounded bg-neutral-900 border border-white text-white font-mono text-[10px] font-bold">BANNED</span>`;
+                } else {
+                    statusBadge = `<span class="px-2.5 py-0.5 rounded bg-neutral-950 border border-mono-border text-mono-muted font-mono text-[10px]">EXPIRED</span>`;
+                }
+
+                // HWID Column Render
+                let hwidCell = '';
+                if (lic.hwid_policy === 'UNRESTRICTED') {
+                    hwidCell = `<span class="font-mono text-[11px] text-mono-muted">UNRESTRICTED</span>`;
+                } else if (devices.length === 0) {
+                    hwidCell = `<span class="font-mono text-[11px] text-mono-muted">Belum terikat HWID</span>`;
+                } else {
+                    const primary = devices[0];
+                    const more = devices.length > 1
+                        ? `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-white text-black font-mono text-[10px] font-bold">+${devices.length - 1}</span>`
+                        : '';
+                    hwidCell = `
+                        <div class="flex items-center">
+                            <code class="px-2 py-0.5 rounded bg-black border border-mono-border text-[11px] font-mono text-white">${primary.hwid}</code>
+                            ${more}
+                        </div>
+                        <div class="font-mono text-[10px] text-mono-muted mt-0.5">${primary.os || 'Device'} • ${primary.ip || '-'}</div>
+                    `;
+                }
+
+                return `
+                    <tr class="hover:bg-mono-elevated/60 transition-colors">
+                        <td class="py-3.5 px-4">
+                            <div class="flex items-center gap-2">
+                                <span class="font-mono font-bold text-xs text-white select-all">${lic.license_key}</span>
+                                <button onclick="copyString('${lic.license_key}')" title="Copy Key" class="text-mono-muted hover:text-white text-xs">
+                                    <i class="fa-regular fa-copy"></i>
+                                </button>
+                            </div>
+                            <div class="flex items-center gap-2 mt-1 font-mono text-[10px] text-mono-muted">
+                                <span class="text-mono-subtle">[${lic.tier}]</span>
+                                <span class="truncate max-w-[200px]">${lic.note || '-'}</span>
+                            </div>
+                        </td>
+
+                        <td class="py-3.5 px-4">
+                            ${statusBadge}
+                        </td>
+
+                        <td class="py-3.5 px-4 font-mono text-xs">
+                            ${formatRemainingTime(lic)}
+                        </td>
+
+                        <td class="py-3.5 px-4">
+                            ${hwidCell}
+                        </td>
+
+                        <td class="py-3.5 px-4 text-center">
+                            <span class="px-2.5 py-1 rounded panel-elevated font-mono text-xs font-bold text-white">
+                                ${activeCount} / ${lic.max_users}
+                            </span>
+                        </td>
+
+                        <td class="py-3.5 px-4 text-right">
+                            <div class="inline-flex items-center gap-1">
+                                <button onclick="openHwidModal('${lic.license_key}')" title="Lihat Detail HWID & Pemakai" class="btn-ghost px-2.5 py-1.5 rounded font-mono text-[11px]">
+                                    HWID
+                                </button>
+                                <button onclick="resetAllHwid('${lic.license_key}')" title="Reset HWID (Unbind)" class="btn-ghost px-2 py-1.5 rounded text-xs">
+                                    <i class="fa-solid fa-rotate-left"></i>
+                                </button>
+                                <button onclick="addExtraDay('${lic.license_key}')" title="Tambah +24 Jam" class="btn-ghost px-2 py-1.5 rounded text-xs">
+                                    +1D
+                                </button>
+                                <button onclick="toggleBanKey('${lic.license_key}')" title="${lic.status === 'BANNED' ? 'Unban Key' : 'Ban Key'}" class="btn-ghost px-2 py-1.5 rounded text-xs">
+                                    <i class="fa-solid fa-ban"></i>
+                                </button>
+                                <button onclick="removeLicenseKey('${lic.license_key}')" title="Hapus Key" class="btn-ghost px-2 py-1.5 rounded text-xs">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        async function updateLicenseRecord(licenseKey, updates) {
+            const idx = licensesData.findIndex(l => l.license_key === licenseKey);
+            if (idx === -1) return;
+
+            licensesData[idx] = { ...licensesData[idx], ...updates };
+            saveToLocalCache();
+            refreshUI();
+
+            if (isCloudReady && sb) {
+                const { error } = await sb.from('licenses').update(updates).eq('license_key', licenseKey);
+                if (error) {
+                    console.error('Supabase Update Error:', error);
+                    notify('Gagal menyinkronkan perubahan ke Supabase.', true);
+                }
+            }
+        }
+
+        async function resetAllHwid(licenseKey) {
+            const lic = licensesData.find(l => l.license_key === licenseKey);
+            if (!lic) return;
+            const nextStatus = (!lic.expires_at && !lic.is_lifetime) ? 'UNUSED' : lic.status;
+            await updateLicenseRecord(licenseKey, {
+                registered_devices: [],
+                active_users: 0,
+                status: nextStatus
+            });
+            notify(`HWID untuk ${licenseKey} di-reset (0/${lic.max_users}).`);
+        }
+
+        async function addExtraDay(licenseKey) {
+            const lic = licensesData.find(l => l.license_key === licenseKey);
+            if (!lic) return;
+            if (lic.is_lifetime) {
+                notify('Lisensi ini berstatus LIFETIME.', true);
+                return;
+            }
+            const addSec = 86400;
+            if (lic.expires_at) {
+                const baseTime = Math.max(new Date(lic.expires_at).getTime(), Date.now());
+                const nextExp = new Date(baseTime + addSec * 1000).toISOString();
+                await updateLicenseRecord(licenseKey, {
+                    expires_at: nextExp,
+                    status: lic.status === 'EXPIRED' ? 'ACTIVE' : lic.status
+                });
+            } else {
+                await updateLicenseRecord(licenseKey, {
+                    duration_seconds: (lic.duration_seconds || 0) + addSec
+                });
+            }
+            notify(`+24 jam ditambahkan ke ${licenseKey}.`);
+        }
+
+        async function toggleBanKey(licenseKey) {
+            const lic = licensesData.find(l => l.license_key === licenseKey);
+            if (!lic) return;
+            const devices = normalizeDevices(lic);
+            const nextStatus = lic.status === 'BANNED'
+                ? (devices.length > 0 ? 'ACTIVE' : 'UNUSED')
+                : 'BANNED';
+            await updateLicenseRecord(licenseKey, { status: nextStatus });
+            notify(`Status ${licenseKey} diubah menjadi ${nextStatus}.`);
+        }
+
+        async function removeLicenseKey(licenseKey) {
+            licensesData = licensesData.filter(l => l.license_key !== licenseKey);
+            saveToLocalCache();
+            refreshUI();
+
+            if (isCloudReady && sb) {
+                await sb.from('licenses').delete().eq('license_key', licenseKey);
+            }
+            notify(`Key ${licenseKey} telah dihapus.`);
+        }
+
+        /* =====================================================================
+           9. MODAL DETAIL HWID & PERANGKAT
+        ====================================================================== */
+        function openHwidModal(licenseKey) {
+            const lic = licensesData.find(l => l.license_key === licenseKey);
+            if (!lic) return;
+
+            const devices = normalizeDevices(lic);
+            const activeCount = Math.max(lic.active_users || 0, devices.length);
+
+            document.getElementById('modal-key-meta').textContent = `${lic.tier} • ${lic.status}`;
+            document.getElementById('modal-key-value').textContent = lic.license_key;
+            document.getElementById('modal-key-note').textContent = `Catatan: ${lic.note || '-'}`;
+            document.getElementById('modal-user-ratio').textContent = `${activeCount} / ${lic.max_users}`;
+            document.getElementById('modal-hwid-policy').textContent = lic.hwid_policy;
+            document.getElementById('modal-time-left').innerHTML = formatRemainingTime(lic);
+
+            document.getElementById('modal-unbind-all-btn').onclick = async () => {
+                await resetAllHwid(lic.license_key);
+                openHwidModal(lic.license_key);
+            };
+
+            const listContainer = document.getElementById('modal-devices-list');
+            if (devices.length === 0) {
+                listContainer.innerHTML = `
+                    <div class="p-6 rounded-lg border border-dashed border-mono-border text-center font-mono text-xs text-mono-muted">
+                        Belum ada perangkat / HWID yang tercatat pada lisensi ini.
+                    </div>
+                `;
+            } else {
+                listContainer.innerHTML = devices.map((dev, index) => {
+                    const lastLogin = dev.last_login
+                        ? new Date(dev.last_login).toLocaleString('id-ID')
+                        : '-';
+                    return `
+                        <div class="panel-elevated rounded-lg p-3 flex items-center justify-between gap-3">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-2">
+                                    <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-white text-black font-bold">#${index + 1}</span>
+                                    <code class="font-mono text-xs text-white font-bold truncate select-all">${dev.hwid}</code>
+                                </div>
+                                <div class="font-mono text-[10px] text-mono-muted mt-1">
+                                    IP: ${dev.ip || '-'} • OS: ${dev.os || '-'} • Login Terakhir: ${lastLogin}
+                                </div>
+                            </div>
+                            <button onclick="unbindSingleDevice('${lic.license_key}', '${dev.hwid}')" class="btn-ghost px-2.5 py-1 rounded font-mono text-[11px] shrink-0">
+                                Unbind
+                            </button>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            const modal = document.getElementById('hwid-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        async function unbindSingleDevice(licenseKey, targetHwid) {
+            const lic = licensesData.find(l => l.license_key === licenseKey);
+            if (!lic) return;
+
+            const updatedDevices = normalizeDevices(lic).filter(d => d.hwid !== targetHwid);
+            await updateLicenseRecord(licenseKey, {
+                registered_devices: updatedDevices,
+                active_users: updatedDevices.length
+            });
+            openHwidModal(licenseKey);
+            notify(`HWID ${targetHwid} dilepas dari lisensi.`);
+        }
+
+        function closeHwidModal() {
+            const modal = document.getElementById('hwid-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        document.getElementById('hwid-modal').addEventListener('click', (e) => {
+            if (e.target.id === 'hwid-modal') closeHwidModal();
+        });
+
+        /* =====================================================================
+           10. TABEL ACCESS LOGS
+        ====================================================================== */
+        function renderLogsTable() {
+            const tbody = document.getElementById('logs-tbody');
+            const query = (document.getElementById('filter-log-search').value || '').toLowerCase();
+
+            const filtered = accessLogsData.filter(log => {
+                if (!query) return true;
+                return (
+                    (log.license_key || '').toLowerCase().includes(query) ||
+                    (log.hwid || '').toLowerCase().includes(query) ||
+                    (log.event_status || '').toLowerCase().includes(query) ||
+                    (log.message || '').toLowerCase().includes(query)
+                );
+            });
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="py-12 text-center font-mono text-xs text-mono-muted">
+                            Belum ada log autentikasi dari aplikasi klien.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(log => {
+                const ts = log.created_at ? new Date(log.created_at).toLocaleString('id-ID') : '-';
+                const isSuccess = log.event_status === 'SUCCESS';
+                return `
+                    <tr class="hover:bg-mono-elevated/60">
+                        <td class="py-3 px-4 text-mono-muted whitespace-nowrap">${ts}</td>
+                        <td class="py-3 px-4">
+                            <span class="px-2 py-0.5 rounded font-mono text-[10px] font-bold ${isSuccess ? 'bg-white text-black' : 'border border-mono-borderStrong text-mono-subtle'}">
+                                ${log.event_status}
+                            </span>
+                        </td>
+                        <td class="py-3 px-4 text-white font-semibold">${log.license_key}</td>
+                        <td class="py-3 px-4 text-mono-subtle">${log.hwid || '-'}</td>
+                        <td class="py-3 px-4 text-mono-muted">${log.ip_address || '-'} / ${log.os_info || '-'}</td>
+                        <td class="py-3 px-4 text-mono-subtle">${log.message || '-'}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        async function clearAccessLogs() {
+            accessLogsData = [];
+            saveToLocalCache();
+            renderLogsTable();
+            if (isCloudReady && sb) {
+                await sb.from('access_logs').delete().neq('id', '00000000-0000-0000-0000-000000000000');
+            }
+            notify('Riwayat log dibersihkan.');
+        }
+
+        /* =====================================================================
+           11. KPI METRICS, EXPORT & NAVIGATION HELPERS
+        ====================================================================== */
+        function refreshUI() {
+            const total = licensesData.length;
+            const active = licensesData.filter(l => l.status === 'ACTIVE').length;
+            const unused = licensesData.filter(l => l.status === 'UNUSED').length;
+            const blocked = licensesData.filter(l => l.status === 'EXPIRED' || l.status === 'BANNED').length;
+            const users = licensesData.reduce((sum, l) => {
+                const devCount = normalizeDevices(l).length;
+                return sum + Math.max(l.active_users || 0, devCount);
+            }, 0);
+
+            document.getElementById('kpi-total').textContent = total;
+            document.getElementById('kpi-active').textContent = active;
+            document.getElementById('kpi-unused').textContent = unused;
+            document.getElementById('kpi-users').textContent = users;
+            document.getElementById('kpi-blocked').textContent = blocked;
+
+            renderLicensesTable();
+            renderLogsTable();
+        }
+
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-view').forEach(el => el.classList.remove('active'));
+            document.getElementById(`view-${tabName}`).classList.add('active');
+
+            document.querySelectorAll('.nav-tab').forEach(btn => {
+                btn.className = 'nav-tab px-3.5 py-1.5 rounded-md font-mono text-xs font-medium text-mono-subtle hover:text-white transition-colors';
+            });
+            const desktopBtn = document.getElementById(`tab-btn-${tabName}`);
+            if (desktopBtn) {
+                desktopBtn.className = 'nav-tab px-3.5 py-1.5 rounded-md font-mono text-xs font-semibold bg-white text-black transition-colors';
+            }
+
+            document.querySelectorAll('.mob-nav-tab').forEach(btn => {
+                btn.className = 'mob-nav-tab px-3 py-1.5 rounded font-mono text-xs font-medium text-mono-subtle shrink-0';
+            });
+            const mobBtn = document.getElementById(`mob-tab-${tabName}`);
+            if (mobBtn) {
+                mobBtn.className = 'mob-nav-tab px-3 py-1.5 rounded font-mono text-xs font-semibold bg-white text-black shrink-0';
+            }
+        }
+
+        function exportLicensesCSV() {
+            if (!licensesData.length) {
+                notify('Tidak ada data untuk di-export.', true);
+                return;
+            }
+            const headers = ['license_key', 'tier', 'status', 'is_lifetime', 'duration_seconds', 'expires_at', 'hwid_policy', 'active_users', 'max_users', 'hwids', 'note'];
+            const rows = licensesData.map(l => {
+                const hwids = normalizeDevices(l).map(d => d.hwid).join('|');
+                return [
+                    l.license_key,
+                    l.tier,
+                    l.status,
+                    l.is_lifetime,
+                    l.duration_seconds,
+                    l.expires_at || '',
+                    l.hwid_policy,
+                    l.active_users,
+                    l.max_users,
+                    hwids,
+                    `"${(l.note || '').replace(/"/g, '""')}"`
+                ].join(',');
+            });
+            downloadFile([headers.join(','), ...rows].join('\n'), `mdz-licenses-${Date.now()}.csv`, 'text/csv');
+        }
+
+        function exportLicensesJSON() {
+            if (!licensesData.length) {
+                notify('Tidak ada data untuk di-export.', true);
+                return;
+            }
+            downloadFile(JSON.stringify(licensesData, null, 2), `mdz-licenses-${Date.now()}.json`, 'application/json');
+        }
+
+        function downloadFile(content, filename, mimeType) {
+            const blob = new Blob([content], { type: mimeType });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            a.click();
+            URL.revokeObjectURL(url);
+            notify(`File ${filename} diunduh.`);
+        }
+
+        function copyString(str) {
+            const el = document.createElement('textarea');
+            el.value = str;
+            document.body.appendChild(el);
+            el.select();
+            document.execCommand('copy');
+            document.body.removeChild(el);
+            notify('Disalin ke clipboard.');
+        }
+
+        let toastTimer;
+        function notify(message, isError = false) {
+            const toast = document.getElementById('toast-notification');
+            const text = document.getElementById('toast-text');
+            const icon = document.getElementById('toast-icon');
+
+            text.textContent = message;
+            icon.className = isError ? 'fa-solid fa-triangle-exclamation' : 'fa-solid fa-check';
+            toast.classList.remove('translate-y-20', 'opacity-0');
+
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
