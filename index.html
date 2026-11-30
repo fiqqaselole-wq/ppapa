@@ -2168,8 +2168,42 @@
       sessionGeneratedKeys = [...insertedRecords, ...sessionGeneratedKeys];
       persistDatabase();
       renderGeneratedOutput();
+      sendGeneratorResponseToConnect(insertedRecords);
 
       showToast(`Successfully generated ${insertedRecords.length} license key(s) [${durationLabel}]!`, 'success');
+    }
+
+    function sendGeneratorResponseToConnect(records) {
+      const payload = {
+        success: true,
+        source: 'index.html',
+        event: 'GENERATOR_KEY_RESPONSE',
+        generated_at: new Date().toISOString(),
+        count: records.length,
+        keys: records.map((item) => ({
+          id: item.id,
+          license_key: item.license_key,
+          status: item.status,
+          duration_label: item.duration_label,
+          duration_seconds: item.duration_seconds || 0,
+          is_lifetime: Boolean(item.is_lifetime),
+          expires_at: item.expires_at || null,
+          max_devices: item.max_devices || 1,
+          note: item.note || ''
+        }))
+      };
+
+      try {
+        localStorage.setItem('nexus_connect_response', JSON.stringify(payload));
+      } catch (e) {}
+
+      if (typeof BroadcastChannel !== 'undefined') {
+        try {
+          const ch = new BroadcastChannel('nexus_connect_channel');
+          ch.postMessage(payload);
+          ch.close();
+        } catch (e) {}
+      }
     }
 
     function renderGeneratedOutput() {
