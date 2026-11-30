@@ -3,10 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NEXUS AUTH // License Key Admin Panel</title>
+  <title>Shafiq Auth Key || YTTA AJA</title>
 
   <!-- Official Supabase JS SDK v2 (Loaded silently for backend logic only) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <!-- Cloudflare Turnstile Script -->
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -459,6 +462,19 @@
           <span id="loginErrorText">Invalid or expired license key.</span>
         </div>
 
+        <!-- Cloudflare Turnstile Captcha Widget -->
+        <div class="flex justify-center">
+          <div
+            id="cfTurnstileWidget"
+            class="cf-turnstile"
+            data-sitekey="0x4AAAAAAGZIhqnYaY1YjoYW"
+            data-theme="dark"
+            data-callback="onTurnstileSuccess"
+            data-expired-callback="onTurnstileExpired"
+            data-error-callback="onTurnstileError"
+          ></div>
+        </div>
+
         <!-- Submit Button -->
         <button
           id="loginSubmitBtn"
@@ -532,7 +548,7 @@
             </div>
             <div>
               <div class="font-orbitron font-extrabold text-sm tracking-wider" style="color: var(--text-main);">
-                NEXUS<span style="color: var(--primary-bright);">KEY</span>
+                SHAFIQ<span style="color: var(--primary-bright);">KEY</span>
               </div>
               <div class="text-[11px] font-mono-code" style="color: var(--text-muted);">ADMIN CONSOLE</div>
             </div>
@@ -1387,6 +1403,32 @@
       'NEXUS-ROOT-MASTER'
     ];
 
+    // Cloudflare Turnstile State
+    let turnstileToken = '';
+
+    function onTurnstileSuccess(token) {
+      turnstileToken = token;
+      const errorBox = document.getElementById('loginErrorBox');
+      if (errorBox) errorBox.classList.add('hidden');
+    }
+
+    function onTurnstileExpired() {
+      turnstileToken = '';
+    }
+
+    function onTurnstileError() {
+      turnstileToken = '';
+    }
+
+    function resetTurnstileWidget() {
+      turnstileToken = '';
+      if (window.turnstile) {
+        try {
+          window.turnstile.reset();
+        } catch (e) {}
+      }
+    }
+
     // Application State
     let currentTheme = localStorage.getItem('nexus_theme') || 'blue';
     let generatorMode = 'random'; // 'random' | 'custom'
@@ -1634,8 +1676,8 @@
     }
 
     /**
-     * Silent Supabase Verification against `admin_licenses` table
-     * Checks both raw key and SHA-256 hashed key so either storage format works.
+     * Silent Supabase Verification against `admin_licenses` (and fallback to `license_keys`)
+     * Uses safe parameterized `.in()` queries so hyphens (-) or special characters never break PostgREST filters.
      */
     async function verifyAccessKeySilently(rawKey) {
       const trimmed = rawKey.trim();
@@ -1645,35 +1687,60 @@
       if (supabaseClient) {
         try {
           const hashedKey = await sha256Hex(trimmed);
-          const { data, error } = await supabaseClient
+          const candidates = Array.from(new Set([trimmed, normalized, hashedKey]));
+
+          // Primary check: `admin_licenses` table
+          const { data: adminData, error: adminError } = await supabaseClient
             .from('admin_licenses')
             .select('id, is_active, admin_name')
-            .or(`license_key.eq.${trimmed},license_key.eq.${normalized},license_key.eq.${hashedKey}`)
+            .in('license_key', candidates)
             .limit(1)
             .maybeSingle();
 
-          if (error) {
-            console.error('[Auth Verification Error]:', error);
-            return { valid: false, reason: 'Authentication rejected by security node.' };
+          if (adminError) {
+            console.error('[Auth Verification Error]:', adminError.message);
+            return {
+              valid: false,
+              reason: `Security node error: ${adminError.message}`
+            };
           }
 
-          if (!data) {
-            return { valid: false, reason: 'Authentication failed: Invalid license key.' };
+          if (adminData) {
+            if (adminData.is_active === false) {
+              return { valid: false, reason: 'Access denied: Admin license key has been deactivated.' };
+            }
+
+            if (adminData.admin_name) {
+              const topName = document.getElementById('topBarAdminName');
+              if (topName) topName.textContent = adminData.admin_name;
+            }
+
+            return { valid: true };
           }
 
-          if (data.is_active === false) {
-            return { valid: false, reason: 'Access denied: License key has been deactivated.' };
+          // Secondary check: in case the user inserted their login key into `license_keys`
+          const { data: keyData, error: keyError } = await supabaseClient
+            .from('license_keys')
+            .select('id, status, is_lifetime, expires_at')
+            .in('key_code', candidates)
+            .limit(1)
+            .maybeSingle();
+
+          if (!keyError && keyData) {
+            const st = (keyData.status || '').toUpperCase();
+            if (st === 'BANNED') {
+              return { valid: false, reason: 'Access denied: License key is banned.' };
+            }
+            if (st === 'EXPIRED' || (!keyData.is_lifetime && keyData.expires_at && new Date(keyData.expires_at).getTime() < Date.now())) {
+              return { valid: false, reason: 'Access denied: License key has expired.' };
+            }
+            return { valid: true };
           }
 
-          if (data.admin_name) {
-            const topName = document.getElementById('topBarAdminName');
-            if (topName) topName.textContent = data.admin_name;
-          }
-
-          return { valid: true };
+          return { valid: false, reason: 'Authentication failed: License key not found or invalid.' };
         } catch (err) {
           console.error('[Auth Exception]:', err);
-          return { valid: false, reason: 'Security handshake failed. Check network connection.' };
+          return { valid: false, reason: 'Security handshake failed. Check URL/Key & network connection.' };
         }
       }
 
@@ -1702,12 +1769,20 @@
       const rawKey = inputEl.value.trim();
       if (!rawKey) return;
 
+      const errorBox = document.getElementById('loginErrorBox');
+
+      // Enforce Cloudflare Turnstile verification before proceeding
+      if (!turnstileToken) {
+        document.getElementById('loginErrorText').textContent = 'Please complete the Cloudflare Turnstile security check first.';
+        errorBox.classList.remove('hidden');
+        return;
+      }
+
       // Guarantee password masking at all times
       inputEl.type = 'password';
 
       const submitBtn = document.getElementById('loginSubmitBtn');
       const verifyBox = document.getElementById('verificationBox');
-      const errorBox = document.getElementById('loginErrorBox');
       const progressBar = document.getElementById('verifyProgressBar');
       const percentText = document.getElementById('verifyPercent');
       const headerStatus = document.getElementById('verifyHeaderStatus');
@@ -1745,6 +1820,7 @@
         errorBox.classList.remove('hidden');
         submitBtn.disabled = false;
         submitBtn.classList.remove('opacity-60', 'cursor-not-allowed');
+        resetTurnstileWidget();
         return;
       }
 
@@ -1775,6 +1851,7 @@
 
       // Clear input value completely from memory/DOM and transition to Dashboard
       inputEl.value = '';
+      resetTurnstileWidget();
       verifyBox.classList.add('hidden');
       submitBtn.disabled = false;
       submitBtn.classList.remove('opacity-60', 'cursor-not-allowed');
