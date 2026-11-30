@@ -13,6 +13,9 @@
     <!-- Font Awesome 6 -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
+    <!-- Cloudflare Turnstile -->
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+
     <!-- Supabase JS SDK v2 -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
@@ -161,7 +164,7 @@
 <body class="bg-mono-black tech-grid font-sans min-h-screen selection:bg-white selection:text-black">
 
     <!-- =========================================================================
-         1. ADMIN AUTHENTICATION GATE (USERNAME + PASSWORD ONLY)
+         1. ADMIN AUTHENTICATION GATE (GOOGLE OAUTH + LICENSE KEY ONLY)
     ========================================================================== -->
     <section id="auth-gate" class="min-h-screen flex items-center justify-center p-4">
         <div id="auth-box" class="w-full max-w-md panel-surface rounded-xl p-8 shadow-2xl">
@@ -177,33 +180,47 @@
 
             <div id="auth-error-banner" class="hidden mb-5 p-3 rounded-lg bg-neutral-900 border border-white text-white text-xs font-mono flex items-center gap-2.5">
                 <i class="fa-solid fa-xmark text-white"></i>
-                <span id="auth-error-msg">Kredensial tidak valid.</span>
+                <span id="auth-error-msg">Verifikasi gagal.</span>
             </div>
 
-            <form id="login-form" class="space-y-4">
+            <div class="space-y-4">
                 <div>
-                    <label for="input-username" class="block font-mono text-[11px] uppercase tracking-wider text-mono-subtle mb-1.5">Username</label>
-                    <input type="text" id="input-username" required autocomplete="username" placeholder="Masukkan username" class="field-input w-full px-3.5 py-2.5 rounded-lg text-sm font-mono">
+                    <div class="cf-turnstile" data-sitekey="0x4AAAAAAGZIhqnYaY1YjoYW" data-theme="dark" data-callback="onTurnstileSuccess" data-expired-callback="onTurnstileExpired" data-error-callback="onTurnstileError"></div>
                 </div>
 
-                <div>
-                    <label for="input-password" class="block font-mono text-[11px] uppercase tracking-wider text-mono-subtle mb-1.5">Password</label>
-                    <div class="relative">
-                        <input type="password" id="input-password" required autocomplete="current-password" placeholder="Masukkan password" class="field-input w-full px-3.5 py-2.5 pr-10 rounded-lg text-sm font-mono">
-                        <button type="button" onclick="togglePasswordVisibility()" aria-label="Toggle Password" class="absolute inset-y-0 right-0 px-3 text-mono-muted hover:text-white transition-colors">
-                            <i id="pw-toggle-icon" class="fa-solid fa-eye text-xs"></i>
-                        </button>
-                    </div>
-                </div>
-
-                <button type="submit" class="w-full btn-white py-3 rounded-lg text-xs font-mono uppercase tracking-wider mt-2 flex items-center justify-center gap-2">
-                    <span>Masuk Panel</span>
-                    <i class="fa-solid fa-arrow-right"></i>
+                <!-- Google Only Login -->
+                <button type="button" id="google-login-btn" onclick="handleGoogleLogin()" disabled class="w-full btn-white py-3 rounded-lg text-xs font-mono uppercase tracking-wider flex items-center justify-center gap-2.5 disabled:opacity-40 disabled:cursor-not-allowed">
+                    <i class="fa-brands fa-google text-sm"></i>
+                    <span>Masuk dengan Google</span>
                 </button>
-            </form>
+
+                <div class="relative flex py-1 items-center">
+                    <div class="flex-grow border-t border-mono-border"></div>
+                    <span class="flex-shrink mx-3 font-mono text-[10px] uppercase tracking-widest text-mono-muted">ATAU LICENSE KEY</span>
+                    <div class="flex-grow border-t border-mono-border"></div>
+                </div>
+
+                <!-- License Key Only Login -->
+                <form id="login-form" class="space-y-3">
+                    <div>
+                        <label for="input-license-key" class="block font-mono text-[11px] uppercase tracking-wider text-mono-subtle mb-1.5">Admin License Key</label>
+                        <div class="relative">
+                            <input type="password" id="input-license-key" required autocomplete="off" placeholder="MDZ-XXXX-XXXX-XXXX-XXXX" class="field-input w-full px-3.5 py-2.5 pr-10 rounded-lg text-sm font-mono uppercase">
+                            <button type="button" onclick="toggleKeyVisibility()" aria-label="Toggle License Key" class="absolute inset-y-0 right-0 px-3 text-mono-muted hover:text-white transition-colors">
+                                <i id="pw-toggle-icon" class="fa-solid fa-eye text-xs"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <button type="submit" id="login-submit-btn" disabled class="w-full btn-ghost py-3 rounded-lg text-xs font-mono uppercase tracking-wider flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed">
+                        <i class="fa-solid fa-key text-xs"></i>
+                        <span>Verifikasi License Key</span>
+                    </button>
+                </form>
+            </div>
 
             <div class="mt-6 pt-4 border-t border-mono-border flex items-center justify-between font-mono text-[11px] text-mono-muted">
-                <span>AUTH: DIRECT CREDENTIALS</span>
+                <span>AUTH: GOOGLE / LICENSE KEY</span>
                 <span id="login-db-indicator">DB: CHECKING...</span>
             </div>
         </div>
@@ -240,9 +257,9 @@
                     </nav>
                 </div>
 
-                <!-- Right: Supabase Status, Sync & Logout -->
+                <!-- Right: Supabase Status, Sync, Profile & Logout -->
                 <div class="flex items-center gap-2.5">
-                    <div id="db-status-pill" class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-md panel-elevated font-mono text-[11px]">
+                    <div id="db-status-pill" class="hidden lg:flex items-center gap-2 px-3 py-1.5 rounded-md panel-elevated font-mono text-[11px]">
                         <span id="db-dot" class="w-2 h-2 rounded-full bg-neutral-500"></span>
                         <span id="db-status-text" class="text-mono-subtle">DISCONNECTED</span>
                     </div>
@@ -252,9 +269,21 @@
                         <span class="hidden sm:inline">Sync</span>
                     </button>
 
+                    <!-- User Profile Pill (Pojok Kanan Atas) -->
+                    <div id="user-profile-pill" class="flex items-center gap-2.5 pl-1.5 pr-3 py-1 rounded-full panel-elevated border border-mono-borderStrong">
+                        <div class="relative w-7 h-7 rounded-full overflow-hidden bg-white text-black flex items-center justify-center font-mono font-extrabold text-xs shrink-0">
+                            <img id="profile-avatar-img" src="" alt="Profile" class="hidden w-full h-full object-cover" referrerpolicy="no-referrer">
+                            <span id="profile-avatar-fallback"><i class="fa-solid fa-user-shield text-[11px]"></i></span>
+                        </div>
+                        <div class="hidden sm:block text-left leading-tight max-w-[140px]">
+                            <div id="profile-display-name" class="font-mono text-[11px] font-bold text-white truncate">ADMIN</div>
+                            <div id="profile-auth-method" class="font-mono text-[9px] text-mono-muted truncate">VERIFIED</div>
+                        </div>
+                    </div>
+
                     <button onclick="handleLogout()" class="btn-ghost px-3 py-1.5 rounded-md font-mono text-xs text-mono-subtle hover:text-white flex items-center gap-1.5">
                         <i class="fa-solid fa-right-from-bracket text-[11px]"></i>
-                        <span>Keluar</span>
+                        <span class="hidden sm:inline">Keluar</span>
                     </button>
                 </div>
             </div>
@@ -351,7 +380,7 @@
                             <thead>
                                 <tr class="bg-mono-elevated border-b border-mono-border font-mono text-[11px] uppercase tracking-wider text-mono-subtle">
                                     <th class="py-3.5 px-4">License Key / Tier</th>
-                                    <th class="py-3.5 px-4">Status</th>
+                                    <th class="py-3.5 px-4">Status & Koneksi</th>
                                     <th class="py-3.5 px-4">Sisa Waktu</th>
                                     <th class="py-3.5 px-4">HWID Perangkat Terdaftar</th>
                                     <th class="py-3.5 px-4 text-center">Pemakai (Users)</th>
@@ -379,11 +408,24 @@
                             <p class="text-xs text-mono-subtle mt-1">Buat key dengan durasi waktu presisi, kebijakan penguncian HWID, dan batas slot perangkat.</p>
                         </div>
 
-                        <!-- Prefix, Format, Quantity -->
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <!-- Mode Generate: Random vs Custom Key -->
+                        <div class="panel-elevated rounded-lg p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <span class="font-mono text-[11px] uppercase text-white font-semibold">Mode Pembuatan Key</span>
+                            <div class="flex items-center gap-2">
+                                <button type="button" id="mode-btn-random" onclick="setKeyGenMode('RANDOM')" class="px-3 py-1.5 rounded font-mono text-xs font-bold bg-white text-black transition-colors">
+                                    RANDOM GENERATOR
+                                </button>
+                                <button type="button" id="mode-btn-custom" onclick="setKeyGenMode('CUSTOM')" class="btn-ghost px-3 py-1.5 rounded font-mono text-xs font-semibold transition-colors">
+                                    CUSTOM KEY
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Random Mode Fields -->
+                        <div id="random-key-fields" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                             <div>
                                 <label class="block font-mono text-[11px] uppercase text-mono-subtle mb-1.5">Prefix Key</label>
-                                <input type="text" id="gen-prefix" value="MDZ" maxlength="10" required class="field-input w-full px-3 py-2.5 rounded-lg text-xs font-mono uppercase">
+                                <input type="text" id="gen-prefix" value="MDZ" maxlength="10" class="field-input w-full px-3 py-2.5 rounded-lg text-xs font-mono uppercase">
                             </div>
 
                             <div>
@@ -398,8 +440,15 @@
 
                             <div>
                                 <label class="block font-mono text-[11px] uppercase text-mono-subtle mb-1.5">Jumlah Generate (1-100)</label>
-                                <input type="number" id="gen-count" value="1" min="1" max="100" required class="field-input w-full px-3 py-2.5 rounded-lg text-xs font-mono">
+                                <input type="number" id="gen-count" value="1" min="1" max="100" class="field-input w-full px-3 py-2.5 rounded-lg text-xs font-mono">
                             </div>
+                        </div>
+
+                        <!-- Custom Key Mode Fields -->
+                        <div id="custom-key-fields" class="hidden space-y-2">
+                            <label class="block font-mono text-[11px] uppercase text-white mb-1">Masukkan Custom License Key</label>
+                            <input type="text" id="gen-custom-key" placeholder="Contoh: MDZ-VIP-SHAFIQ-2026" class="field-input w-full px-3.5 py-2.5 rounded-lg text-xs font-mono uppercase">
+                            <p class="font-mono text-[10px] text-mono-muted">Gunakan huruf, angka, atau tanda hubung (-). Otomatis disimpan dalam huruf kapital.</p>
                         </div>
 
                         <!-- Duration Precision -->
@@ -615,10 +664,8 @@
         const SUPABASE_URL = 'https://btyfbbhsctkjvuzabkmc.supabase.co';
         const SUPABASE_ANON_KEY = 'sb_publishable_oFQ92sXgQVS5ioOZ_n8pHg_0_c3QTPU';
 
-        const ADMIN_CREDENTIALS = {
-            username: 'shafiq',
-            password: 'khairy'
-        };
+        // Whitelist email Google yang diizinkan masuk (kosongkan array [] jika semua akun Google terverifikasi boleh masuk)
+        const ALLOWED_GOOGLE_EMAILS = [];
 
         /* =====================================================================
            2. INISIALISASI KLIEN SUPABASE
@@ -675,10 +722,10 @@
         let realtimeChannel = null;
 
         /* =====================================================================
-           4. AUTENTIKASI ADMIN (USERNAME + PASSWORD ONLY)
+           4. AUTENTIKASI ADMIN (GOOGLE OAUTH ONLY & LICENSE KEY ONLY)
         ====================================================================== */
-        function togglePasswordVisibility() {
-            const input = document.getElementById('input-password');
+        function toggleKeyVisibility() {
+            const input = document.getElementById('input-license-key');
             const icon = document.getElementById('pw-toggle-icon');
             if (input.type === 'password') {
                 input.type = 'text';
@@ -689,48 +736,239 @@
             }
         }
 
-        document.getElementById('login-form').addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const username = document.getElementById('input-username').value.trim();
-            const password = document.getElementById('input-password').value;
+        let turnstileToken = null;
+
+        function setAuthButtonsDisabled(disabled) {
+            const submitBtn = document.getElementById('login-submit-btn');
+            const googleBtn = document.getElementById('google-login-btn');
+            if (submitBtn) submitBtn.disabled = disabled;
+            if (googleBtn) googleBtn.disabled = disabled;
+        }
+
+        function onTurnstileSuccess(token) {
+            turnstileToken = token;
+            setAuthButtonsDisabled(false);
+        }
+
+        function onTurnstileExpired() {
+            turnstileToken = null;
+            setAuthButtonsDisabled(true);
+        }
+
+        function onTurnstileError() {
+            turnstileToken = null;
+            setAuthButtonsDisabled(true);
+        }
+
+        function showAuthError(message, resetCaptcha = false) {
             const errorBanner = document.getElementById('auth-error-banner');
             const errorMsg = document.getElementById('auth-error-msg');
             const authBox = document.getElementById('auth-box');
+            errorMsg.textContent = message;
+            errorBanner.classList.remove('hidden');
+            authBox.classList.remove('shake-error');
+            void authBox.offsetWidth;
+            authBox.classList.add('shake-error');
+            if (resetCaptcha && window.turnstile) {
+                window.turnstile.reset();
+                turnstileToken = null;
+                setAuthButtonsDisabled(true);
+            }
+        }
 
-            if (username !== ADMIN_CREDENTIALS.username || password !== ADMIN_CREDENTIALS.password) {
-                errorMsg.textContent = 'Username atau password salah.';
-                errorBanner.classList.remove('hidden');
-                authBox.classList.remove('shake-error');
-                void authBox.offsetWidth;
-                authBox.classList.add('shake-error');
+        function renderAdminProfile(profile) {
+            const avatarImg = document.getElementById('profile-avatar-img');
+            const avatarFallback = document.getElementById('profile-avatar-fallback');
+            const nameEl = document.getElementById('profile-display-name');
+            const methodEl = document.getElementById('profile-auth-method');
+
+            if (!profile) return;
+
+            if (nameEl) nameEl.textContent = profile.name || 'ADMIN';
+            if (methodEl) methodEl.textContent = profile.subtitle || 'VERIFIED';
+
+            if (profile.avatar && avatarImg) {
+                avatarImg.src = profile.avatar;
+                avatarImg.classList.remove('hidden');
+                if (avatarFallback) avatarFallback.classList.add('hidden');
+            } else {
+                if (avatarImg) avatarImg.classList.add('hidden');
+                if (avatarFallback) {
+                    avatarFallback.innerHTML = profile.initials
+                        ? `<span>${profile.initials}</span>`
+                        : `<i class="fa-solid fa-key text-[11px]"></i>`;
+                    avatarFallback.classList.remove('hidden');
+                }
+            }
+        }
+
+        async function handleGoogleLogin() {
+            if (!turnstileToken) {
+                showAuthError('Selesaikan verifikasi Cloudflare Turnstile terlebih dahulu.');
+                return;
+            }
+            if (!isCloudReady || !sb) {
+                showAuthError('Supabase belum terhubung untuk Google OAuth.');
                 return;
             }
 
-            errorBanner.classList.add('hidden');
-            sessionStorage.setItem('mdz_panel_session', 'active');
-            await bootAdminWorkspace();
+            const googleBtn = document.getElementById('google-login-btn');
+            googleBtn.disabled = true;
+
+            const { error } = await sb.auth.signInWithOAuth({
+                provider: 'google',
+                options: {
+                    redirectTo: window.location.origin + window.location.pathname
+                }
+            });
+
+            if (error) {
+                googleBtn.disabled = false;
+                showAuthError('Gagal memulai login Google: ' + error.message, true);
+            }
+        }
+
+        document.getElementById('login-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const rawKey = document.getElementById('input-license-key').value.trim().toUpperCase();
+            const errorBanner = document.getElementById('auth-error-banner');
+
+            if (!turnstileToken) {
+                showAuthError('Selesaikan verifikasi Cloudflare Turnstile terlebih dahulu.');
+                return;
+            }
+
+            if (!rawKey) {
+                showAuthError('Masukkan License Key terlebih dahulu.');
+                return;
+            }
+
+            if (!isCloudReady || !sb) {
+                showAuthError('Koneksi database Supabase tidak tersedia.');
+                return;
+            }
+
+            const submitBtn = document.getElementById('login-submit-btn');
+            submitBtn.disabled = true;
+
+            try {
+                const { data, error } = await sb
+                    .from('licenses')
+                    .select('*')
+                    .ilike('license_key', rawKey)
+                    .maybeSingle();
+
+                if (error) throw error;
+
+                if (!data) {
+                    showAuthError('License Key tidak ditemukan di database.', true);
+                    return;
+                }
+
+                if (data.status === 'BANNED') {
+                    showAuthError('License Key ini telah dibanned.', true);
+                    return;
+                }
+
+                if (!data.is_lifetime && data.expires_at && new Date(data.expires_at).getTime() <= Date.now()) {
+                    showAuthError('License Key sudah kadaluarsa (EXPIRED).', true);
+                    return;
+                }
+
+                errorBanner.classList.add('hidden');
+                const maskedKey = data.license_key.length > 8
+                    ? `${data.license_key.slice(0, 4)}••••${data.license_key.slice(-4)}`
+                    : data.license_key;
+
+                const profile = {
+                    method: 'LICENSE_KEY',
+                    name: data.note || data.tier || 'KEY ADMIN',
+                    subtitle: maskedKey,
+                    avatar: '',
+                    initials: (data.note || 'LK').slice(0, 2).toUpperCase()
+                };
+
+                sessionStorage.setItem('mdz_panel_session', JSON.stringify(profile));
+                await bootAdminWorkspace(profile);
+            } catch (err) {
+                console.error('License Key Verify Error:', err);
+                showAuthError('Gagal memverifikasi License Key: ' + (err.message || 'Error'), true);
+            } finally {
+                if (turnstileToken) submitBtn.disabled = false;
+            }
         });
 
-        async function bootAdminWorkspace() {
+        async function bootAdminWorkspace(profile = null) {
             document.getElementById('auth-gate').classList.add('hidden');
             document.getElementById('admin-workspace').classList.remove('hidden');
+            if (profile) renderAdminProfile(profile);
             await fetchAllFromSupabase(false);
             setupRealtimeSubscription();
             startLiveCountdown();
         }
 
-        function handleLogout() {
+        async function handleLogout() {
             sessionStorage.removeItem('mdz_panel_session');
             if (countdownInterval) clearInterval(countdownInterval);
             if (realtimeChannel && sb) sb.removeChannel(realtimeChannel);
+            if (isCloudReady && sb) {
+                try { await sb.auth.signOut(); } catch (_) {}
+            }
             document.getElementById('admin-workspace').classList.add('hidden');
             document.getElementById('auth-gate').classList.remove('hidden');
-            document.getElementById('input-password').value = '';
+            const keyInput = document.getElementById('input-license-key');
+            if (keyInput) keyInput.value = '';
+            turnstileToken = null;
+            setAuthButtonsDisabled(true);
+            if (window.turnstile) {
+                window.turnstile.reset();
+            }
         }
 
-        if (sessionStorage.getItem('mdz_panel_session') === 'active') {
-            bootAdminWorkspace();
+        async function restoreSessionOnLoad() {
+            // 1. Cek sesi Google OAuth dari Supabase
+            if (isCloudReady && sb) {
+                try {
+                    const { data: { session } } = await sb.auth.getSession();
+                    if (session && session.user) {
+                        const email = (session.user.email || '').toLowerCase();
+                        if (ALLOWED_GOOGLE_EMAILS.length > 0 && !ALLOWED_GOOGLE_EMAILS.map(e => e.toLowerCase()).includes(email)) {
+                            await sb.auth.signOut();
+                            showAuthError('Akun Google ini tidak memiliki izin akses admin.');
+                            return;
+                        }
+                        const meta = session.user.user_metadata || {};
+                        const fullName = meta.full_name || meta.name || email.split('@')[0] || 'GOOGLE ADMIN';
+                        const avatarUrl = meta.avatar_url || meta.picture || '';
+                        const profile = {
+                            method: 'GOOGLE',
+                            name: fullName,
+                            subtitle: email || 'GOOGLE OAUTH',
+                            avatar: avatarUrl,
+                            initials: fullName.slice(0, 2).toUpperCase()
+                        };
+                        sessionStorage.setItem('mdz_panel_session', JSON.stringify(profile));
+                        await bootAdminWorkspace(profile);
+                        return;
+                    }
+                } catch (err) {
+                    console.warn('Google session check failed:', err);
+                }
+            }
+
+            // 2. Cek sesi License Key tersimpan
+            const savedRaw = sessionStorage.getItem('mdz_panel_session');
+            if (savedRaw) {
+                try {
+                    const parsed = JSON.parse(savedRaw);
+                    await bootAdminWorkspace(parsed);
+                } catch {
+                    sessionStorage.removeItem('mdz_panel_session');
+                }
+            }
         }
+
+        restoreSessionOnLoad();
 
         /* =====================================================================
            5. SUPABASE DATA SYNC & REALTIME LISTENER
@@ -854,12 +1092,37 @@
             }
         }
 
+        let currentKeyGenMode = 'RANDOM';
+
+        function setKeyGenMode(mode) {
+            currentKeyGenMode = mode;
+            const randomFields = document.getElementById('random-key-fields');
+            const customFields = document.getElementById('custom-key-fields');
+            const btnRandom = document.getElementById('mode-btn-random');
+            const btnCustom = document.getElementById('mode-btn-custom');
+
+            if (mode === 'CUSTOM') {
+                randomFields.classList.add('hidden');
+                customFields.classList.remove('hidden');
+                btnCustom.className = 'px-3 py-1.5 rounded font-mono text-xs font-bold bg-white text-black transition-colors';
+                btnRandom.className = 'btn-ghost px-3 py-1.5 rounded font-mono text-xs font-semibold transition-colors';
+            } else {
+                customFields.classList.add('hidden');
+                randomFields.classList.remove('hidden');
+                btnRandom.className = 'px-3 py-1.5 rounded font-mono text-xs font-bold bg-white text-black transition-colors';
+                btnCustom.className = 'btn-ghost px-3 py-1.5 rounded font-mono text-xs font-semibold transition-colors';
+            }
+        }
+
         document.getElementById('generator-form').addEventListener('submit', async (e) => {
             e.preventDefault();
 
             const prefix = document.getElementById('gen-prefix').value.trim() || 'MDZ';
             const format = document.getElementById('gen-format').value;
-            const count = Math.min(Math.max(parseInt(document.getElementById('gen-count').value) || 1, 1), 100);
+            const customKeyVal = (document.getElementById('gen-custom-key').value || '').trim().toUpperCase();
+            const count = currentKeyGenMode === 'CUSTOM'
+                ? 1
+                : Math.min(Math.max(parseInt(document.getElementById('gen-count').value) || 1, 1), 100);
             const isLifetime = document.getElementById('gen-lifetime').checked;
             const days = parseInt(document.getElementById('gen-days').value) || 0;
             const hours = parseInt(document.getElementById('gen-hours').value) || 0;
@@ -895,10 +1158,24 @@
             const now = new Date();
             const hasInitialDevices = preboundDevices.length > 0;
 
+            if (currentKeyGenMode === 'CUSTOM') {
+                if (!customKeyVal || customKeyVal.length < 4) {
+                    notify('Custom Key minimal 4 karakter.', true);
+                    return;
+                }
+                if (licensesData.some(l => l.license_key.toUpperCase() === customKeyVal)) {
+                    notify('Custom Key tersebut sudah terdaftar di database.', true);
+                    return;
+                }
+            }
+
             const newRows = [];
             for (let i = 0; i < count; i++) {
+                const finalKeyString = currentKeyGenMode === 'CUSTOM'
+                    ? customKeyVal
+                    : createLicenseString(prefix, format);
                 newRows.push({
-                    license_key: createLicenseString(prefix, format),
+                    license_key: finalKeyString,
                     tier,
                     status: hasInitialDevices ? 'ACTIVE' : 'UNUSED',
                     duration_seconds: durationSeconds,
@@ -1086,16 +1363,32 @@
                 const devices = normalizeDevices(lic);
                 const activeCount = Math.max(lic.active_users || 0, devices.length);
 
-                // Monochrome Status Badges
+                // Status & Real-Time Online / Offline Indicator
+                const lastPing = lic.last_seen || lic.last_login || (devices[0] && devices[0].last_login);
+                const isRecentlySeen = lastPing ? (Date.now() - new Date(lastPing).getTime() <= 120000) : false;
+                const isOnline = lic.status === 'ACTIVE' && (
+                    lic.is_online === true ||
+                    (lic.presence_status || '').toLowerCase() === 'online' ||
+                    isRecentlySeen
+                );
+
+                const presenceBadge = isOnline
+                    ? `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-emerald-950/90 border border-emerald-500/60 text-emerald-400 font-mono text-[10px] font-bold mt-1">
+                           <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>ONLINE
+                       </span>`
+                    : `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-rose-950/90 border border-rose-500/50 text-rose-400 font-mono text-[10px] font-bold mt-1">
+                           <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>OFFLINE
+                       </span>`;
+
                 let statusBadge = '';
                 if (lic.status === 'ACTIVE') {
-                    statusBadge = `<span class="px-2.5 py-0.5 rounded bg-white text-black font-mono text-[10px] font-extrabold">ACTIVE</span>`;
+                    statusBadge = `<div class="flex flex-col items-start"><span class="px-2.5 py-0.5 rounded bg-white text-black font-mono text-[10px] font-extrabold">ACTIVE</span>${presenceBadge}</div>`;
                 } else if (lic.status === 'UNUSED') {
-                    statusBadge = `<span class="px-2.5 py-0.5 rounded border border-mono-borderStrong text-mono-subtle font-mono text-[10px]">UNUSED</span>`;
+                    statusBadge = `<div class="flex flex-col items-start"><span class="px-2.5 py-0.5 rounded border border-mono-borderStrong text-mono-subtle font-mono text-[10px]">UNUSED</span>${presenceBadge}</div>`;
                 } else if (lic.status === 'BANNED') {
-                    statusBadge = `<span class="px-2.5 py-0.5 rounded bg-neutral-900 border border-white text-white font-mono text-[10px] font-bold">BANNED</span>`;
+                    statusBadge = `<div class="flex flex-col items-start"><span class="px-2.5 py-0.5 rounded bg-neutral-900 border border-white text-white font-mono text-[10px] font-bold">BANNED</span>${presenceBadge}</div>`;
                 } else {
-                    statusBadge = `<span class="px-2.5 py-0.5 rounded bg-neutral-950 border border-mono-border text-mono-muted font-mono text-[10px]">EXPIRED</span>`;
+                    statusBadge = `<div class="flex flex-col items-start"><span class="px-2.5 py-0.5 rounded bg-neutral-950 border border-mono-border text-mono-muted font-mono text-[10px]">EXPIRED</span>${presenceBadge}</div>`;
                 }
 
                 // HWID Column Render
